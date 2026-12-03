@@ -179,6 +179,18 @@ The seed command never overwrites existing accounts or requests. To start over f
 
 Don't reset the database during the presentation.
 
+### Jump straight to the end state
+
+To show the finished result without clicking through every step (for screenshots, Q&A, or a backup if the live run goes wrong), run this on a freshly seeded database:
+
+```bash
+python manage.py demo_end_state
+```
+
+It plays steps 1 to 8 through the same workflow rules the web pages use, including the refused workerA assignment. Afterwards FT-0001 (Library Room 204) is **Resolved** by Worker A and FT-0002 (Science Hall Room 110) is **Cancelled** by Student B, each with its full history. Sign in as any account to show who can see what.
+
+It only runs when the five accounts exist and there are no requests yet. Otherwise it stops without changing anything. To use it after a rehearsal, reset first (steps 1 to 3 above), then run it.
+
 ## 6. Troubleshooting
 
 | Problem | Fix |
