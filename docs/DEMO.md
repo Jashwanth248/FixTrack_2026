@@ -13,8 +13,8 @@ You need **Python 3.12 or newer** and **Git**. No Node, database server, cloud a
 ```bash
 git clone https://github.com/Jashwanth248/FixTrack_2026.git
 cd FixTrack_2026
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv ftenv
+source ftenv/bin/activate
 python -m pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_demo
@@ -25,8 +25,8 @@ python manage.py seed_demo
 ```powershell
 git clone https://github.com/Jashwanth248/FixTrack_2026.git
 cd FixTrack_2026
-py -3.12 -m venv .venv
-.venv\Scripts\activate
+py -3.12 -m venv ftenv
+ftenv\Scripts\activate
 python -m pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_demo
@@ -52,7 +52,7 @@ Never use a real university password.
 
 ## 2. Start the portal
 
-From the `FixTrack_2026` folder, with the virtual environment active (`source .venv/bin/activate`, or `.venv\Scripts\activate` on Windows):
+From the `FixTrack_2026` folder, with the `ftenv` virtual environment active (`source ftenv/bin/activate`, or `ftenv\Scripts\activate` on Windows):
 
 ```bash
 python manage.py runserver 127.0.0.1:8000

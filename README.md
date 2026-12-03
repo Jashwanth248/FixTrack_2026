@@ -18,8 +18,8 @@ Requires Python 3.12+ and Git. No Node, cloud account, or external API is requir
 ```bash
 git clone https://github.com/Jashwanth248/FixTrack_2026.git
 cd FixTrack_2026
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv ftenv
+source ftenv/bin/activate
 python -m pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_demo
@@ -28,7 +28,7 @@ python manage.py runserver 127.0.0.1:8000
 
 Open **http://127.0.0.1:8000**. The seed command prints a generated password; keep it locally. All five demo accounts use it. You can instead supply your own 12+ character password in the `FIXTRACK_DEMO_PASSWORD` environment variable before running the seed command. Never use a real university password.
 
-Windows: use `py -3.12 -m venv .venv`, then `.venv\Scripts\activate`, followed by the same `python` commands.
+Windows: use `py -3.12 -m venv ftenv`, then `ftenv\Scripts\activate`, followed by the same `python` commands.
 
 | Username | Role | Demo purpose |
 |---|---|---|
