@@ -14,6 +14,12 @@ class Ticket(models.Model):
         ASSIGNED = 'assigned', 'Assigned'
         IN_PROGRESS = 'in_progress', 'In Progress'
         RESOLVED = 'resolved', 'Resolved'
+        CANCELLED = 'cancelled', 'Cancelled'
+    # A worker with a request in one of these states is busy and cannot take another.
+    OPEN_WORK = (Status.ASSIGNED, Status.IN_PROGRESS)
+    # The owner may cancel only before work starts. Resolved and Cancelled are read-only.
+    CANCELLABLE = (Status.SUBMITTED, Status.ASSIGNED)
+    CLOSED = (Status.RESOLVED, Status.CANCELLED)
     class Category(models.TextChoices):
         ELECTRICAL = 'Electrical'
         PLUMBING = 'Plumbing'
