@@ -160,7 +160,7 @@ class WorkflowTests(TestCase):
         self.assertEqual(response.status_code,503)
         self.ticket.refresh_from_db(); self.assertEqual(self.ticket.priority,'Medium'); self.assertEqual(self.ticket.version,1)
     def test_review_and_forms_render(self):
-        self.assertContains(self.client.get('/review/'),'MIDPOINT REVIEW')
+        self.assertContains(self.client.get('/review/'),'FINAL REVIEW')
         self.signin(self.student)
         self.assertContains(self.client.get('/requests/new/'),'Report a campus issue')
         self.assertContains(self.client.get(f'/requests/{self.ticket.pk}/'),'Request history')
@@ -348,3 +348,37 @@ class SeedPasswordTests(TestCase):
         for user in User.objects.all():
             self.assertTrue(user.check_password('quoted-test-password'))
             self.assertNotIn('quoted-test-password',user.password)
+
+
+class DemoEndStateTests(TestCase):
+    """demo_end_state must leave the database exactly as a live run of docs/DEMO.md does."""
+    def seed(self):
+        tmp=tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        env=Path(tmp.name)/'.env'; env.write_text('FIXTRACK_DEMO_PASSWORD=test-only-demo-password\n')
+        with patch('maintenance.management.commands.seed_demo.ENV_FILE',env):
+            call_command('seed_demo',stdout=StringIO())
+    def test_end_state_matches_the_demo_script(self):
+        self.seed()
+        call_command('demo_end_state',stdout=StringIO())
+        u={x.username:x for x in User.objects.all()}
+        req_a=Ticket.objects.get(location='Library Room 204'); req_b=Ticket.objects.get(location='Science Hall Room 110')
+        self.assertEqual((req_a.owner,req_a.worker,req_a.status,req_a.version),(u['studentA'],u['workerA'],'resolved',4))
+        self.assertEqual(req_a.resolution_note,'Replaced the projector cable and verified the display works.')
+        self.assertEqual((req_b.owner,req_b.worker,req_b.status,req_b.version),(u['studentB'],u['workerB'],'cancelled',3))
+        self.assertEqual([(h.action,h.actor.username) for h in req_a.history.all()],
+                         [('Submitted','studentA'),('Worker assigned','admin'),('Work started','workerA'),('Resolved','workerA')])
+        self.assertEqual([(h.action,h.actor.username) for h in req_b.history.all()],
+                         [('Submitted','studentB'),('Worker assigned','admin'),('Cancelled by requester','studentB')])
+        for name,ticket,allowed in [('studentA',req_a,True),('workerA',req_a,True),('admin',req_a,True),('studentB',req_a,False),
+                                    ('workerB',req_a,False),('studentB',req_b,True),('workerB',req_b,True),('admin',req_b,True),
+                                    ('studentA',req_b,False),('workerA',req_b,False)]:
+            self.client.force_login(u[name])
+            self.assertEqual(self.client.get(f'/requests/{ticket.pk}/').status_code,200 if allowed else 403,(name,ticket.location))
+    def test_refuses_without_accounts_or_when_requests_exist(self):
+        with self.assertRaisesMessage(CommandError,'Run "python manage.py seed_demo" first'):
+            call_command('demo_end_state',stdout=StringIO())
+        self.seed()
+        call_command('demo_end_state',stdout=StringIO())
+        with self.assertRaisesMessage(CommandError,'Requests already exist'):
+            call_command('demo_end_state',stdout=StringIO())
+        self.assertEqual(Ticket.objects.count(),2)
