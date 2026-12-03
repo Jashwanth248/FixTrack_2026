@@ -16,6 +16,7 @@ cd FixTrack_2026
 python3 -m venv ftenv
 source ftenv/bin/activate
 python -m pip install -r requirements.txt
+echo 'FIXTRACK_DEMO_PASSWORD=<team demo password>' > .env
 python manage.py migrate
 python manage.py seed_demo
 ```
@@ -28,19 +29,14 @@ cd FixTrack_2026
 py -3.12 -m venv ftenv
 ftenv\Scripts\activate
 python -m pip install -r requirements.txt
+Set-Content .env 'FIXTRACK_DEMO_PASSWORD=<team demo password>'
 python manage.py migrate
 python manage.py seed_demo
 ```
 
-`seed_demo` creates the five demo accounts and **no requests**, so the demo starts from an empty board. It prints a generated password at the end. **Write that password down.** All five accounts use it. To choose your own password (12+ characters), set it before seeding:
+**The demo password lives in a `.env` file, not in the repository.** Replace `<team demo password>` in the command above with the password the team shared privately. The `.env` file is git-ignored, so it never gets committed (SRS NFR-06). If you forget this step, `seed_demo` stops with "No demo password found" and creates nothing.
 
-```bash
-export FIXTRACK_DEMO_PASSWORD='choose-a-demo-password'   # macOS / Linux
-$env:FIXTRACK_DEMO_PASSWORD = 'choose-a-demo-password'   # Windows PowerShell
-python manage.py seed_demo
-```
-
-Never use a real university password.
+`seed_demo` creates the five demo accounts and **no requests**, so the demo starts from an empty board. All five accounts use the password from `.env`. Use it only for these fictional local accounts, and never use a real university password.
 
 | Username | Role | Shown in the app as |
 |---|---|---|
@@ -179,7 +175,7 @@ The seed command never overwrites existing accounts or requests. To start over f
 
 1. Stop the server (`Ctrl+C`).
 2. Move `db.sqlite3` out of the project folder (or delete it if you are sure you don't need it).
-3. Run `python manage.py migrate` and `python manage.py seed_demo` again. You get a new password unless you set `FIXTRACK_DEMO_PASSWORD`.
+3. Run `python manage.py migrate` and `python manage.py seed_demo` again. The accounts get the password from your `.env` again.
 
 Don't reset the database during the presentation.
 
@@ -187,7 +183,7 @@ Don't reset the database during the presentation.
 
 | Problem | Fix |
 |---|---|
-| `Accounts already exist. Seed skipped` | The database is already seeded. Use the password from when you seeded it, or reset (section 5). |
+| `Accounts already exist. Seed skipped` | The database is already seeded. Sign in with the password from `.env`, or reset (section 5) for an empty board. |
 | "Invalid username or password" | Usernames are case-sensitive: `studentA`, not `studenta`. |
 | "Too many sign-in attempts" | Five failed sign-ins (per username or per computer) lock sign-in for 10 minutes. Wait, or reset (section 5) before the demo. |
 | Sent back to the sign-in page mid-demo | Sessions end after 30 minutes without activity. Sign in again. |

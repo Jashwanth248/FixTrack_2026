@@ -21,14 +21,15 @@ cd FixTrack_2026
 python3 -m venv ftenv
 source ftenv/bin/activate
 python -m pip install -r requirements.txt
+echo 'FIXTRACK_DEMO_PASSWORD=<team demo password>' > .env
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver 127.0.0.1:8000
 ```
 
-Open **http://127.0.0.1:8000**. The seed command prints a generated password; keep it locally. All five demo accounts use it. You can instead supply your own 12+ character password in the `FIXTRACK_DEMO_PASSWORD` environment variable before running the seed command. Never use a real university password.
+Open **http://127.0.0.1:8000**. All five demo accounts use the password in your git-ignored `.env` file. Replace `<team demo password>` with the password the team shared privately; it is never committed (SRS NFR-06). Never use a real university password.
 
-Windows: use `py -3.12 -m venv ftenv`, then `ftenv\Scripts\activate`, followed by the same `python` commands.
+Windows: use `py -3.12 -m venv ftenv`, then `ftenv\Scripts\activate`, followed by the same `python` commands. Create the `.env` file with `Set-Content .env 'FIXTRACK_DEMO_PASSWORD=<team demo password>'`.
 
 | Username | Role | Demo purpose |
 |---|---|---|

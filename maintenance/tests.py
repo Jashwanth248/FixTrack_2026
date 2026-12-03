@@ -1,8 +1,9 @@
-import os
 from datetime import timedelta
 from io import StringIO
+from pathlib import Path
+import tempfile
 from unittest.mock import patch
-from django.core.management import call_command
+from django.core.management import call_command, CommandError
 from django.test import TestCase, Client
 from django.urls import reverse
 from django.db import DatabaseError
@@ -263,9 +264,12 @@ class BusyWorkerAndCancelTests(TestCase):
 
 class DemoScriptTests(TestCase):
     """Runs the class demo script in docs/DEMO.md end to end, starting from the real seed command."""
-    password='demo-only-password-123'
+    password='test-only-demo-password'
     def setUp(self):
-        with patch.dict(os.environ,{'FIXTRACK_DEMO_PASSWORD':self.password}):
+        # CI has no .env, so point the seed command at a temporary one.
+        tmp=tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        env=Path(tmp.name)/'.env'; env.write_text(f'# demo\nFIXTRACK_DEMO_PASSWORD={self.password}\n')
+        with patch('maintenance.management.commands.seed_demo.ENV_FILE',env):
             call_command('seed_demo',stdout=StringIO())
         self.c={}
         for name in ('studentA','studentB','admin','workerA','workerB'):
@@ -321,3 +325,26 @@ class DemoScriptTests(TestCase):
         req_a.refresh_from_db(); req_b.refresh_from_db()
         self.assertEqual((req_a.status,req_a.worker,req_a.history.count()),('resolved',self.user['workerA'],4))
         self.assertEqual((req_b.status,req_b.worker,req_b.history.count()),('cancelled',self.user['workerB'],3))
+
+
+class SeedPasswordTests(TestCase):
+    """The demo password comes only from the git-ignored .env file (SRS NFR-06)."""
+    def seed_with(self,content):
+        tmp=tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        env=Path(tmp.name)/'.env'
+        if content is not None:
+            env.write_text(content)
+        with patch('maintenance.management.commands.seed_demo.ENV_FILE',env):
+            call_command('seed_demo',stdout=StringIO())
+    def test_missing_or_empty_env_creates_no_accounts(self):
+        for content in (None,'','OTHER_SETTING=1\n','FIXTRACK_DEMO_PASSWORD=\n'):
+            with self.assertRaises(CommandError):
+                self.seed_with(content)
+            self.assertEqual(User.objects.count(),0)
+    def test_password_read_from_env_with_quotes_and_comments(self):
+        self.seed_with('# FixTrack local settings\nOTHER=1\nFIXTRACK_DEMO_PASSWORD="quoted-test-password"\n')
+        self.assertEqual(sorted(User.objects.values_list('username',flat=True)),
+                         ['admin','studentA','studentB','workerA','workerB'])
+        for user in User.objects.all():
+            self.assertTrue(user.check_password('quoted-test-password'))
+            self.assertNotIn('quoted-test-password',user.password)
