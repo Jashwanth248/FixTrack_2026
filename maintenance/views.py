@@ -81,21 +81,23 @@ def report(request):
                 return redirect('detail', pk=ticket.pk)
     return render(request, 'report.html', {'form':form, 'error':error}, status=503 if error else 200)
 
-def detail_context(ticket, action=None, bound=None):
+def detail_context(user, ticket, action=None, bound=None):
     data={'version':ticket.version}
-    forms={'assign_form':AssignForm(initial={**data,'worker':ticket.worker_id}),
+    forms={'assign_form':AssignForm(initial={**data,'worker':ticket.worker_id}, ticket=ticket),
            'priority_form':PriorityForm(initial={**data,'priority':ticket.priority}),
-           'start_form':ActionForm(initial=data), 'resolve_form':ResolveForm(initial=data)}
+           'start_form':ActionForm(initial=data), 'resolve_form':ResolveForm(initial=data),
+           'cancel_form':ActionForm(initial=data)}
     if bound is not None:
         forms[action+'_form']=bound
-    return {'ticket':ticket, 'events':ticket.history.select_related('actor'), **forms}
+    can_cancel = can_act(user, ticket, 'cancel') and ticket.status in Ticket.CANCELLABLE
+    return {'ticket':ticket, 'events':ticket.history.select_related('actor'), 'can_cancel':can_cancel, **forms}
 
 @login_required
 def detail(request, pk):
     ticket = get_object_or_404(Ticket.objects.select_related('owner','worker'), pk=pk)
     if not can_read(request.user, ticket):
         raise PermissionDenied
-    return render(request, 'detail.html', detail_context(ticket))
+    return render(request, 'detail.html', detail_context(request.user, ticket))
 
 @login_required
 @require_POST
@@ -103,12 +105,13 @@ def action(request, pk, action):
     ticket = get_object_or_404(Ticket, pk=pk)
     if not can_act(request.user, ticket, action):
         raise PermissionDenied
-    cls = {'assign':AssignForm, 'priority':PriorityForm, 'start':ActionForm, 'resolve':ResolveForm}[action]
-    form = cls(request.POST)
+    cls = {'assign':AssignForm, 'priority':PriorityForm, 'start':ActionForm, 'resolve':ResolveForm,
+           'cancel':ActionForm}[action]
+    form = cls(request.POST, **({'ticket':ticket} if cls is AssignForm else {}))
     if set(request.POST)-set(form.fields)-{'csrfmiddlewaretoken'}:
         return HttpResponseBadRequest('Unexpected fields. Reload the form.')
     if not form.is_valid():
-        context = detail_context(ticket, action, form)
+        context = detail_context(request.user, ticket, action, form)
         context['error'] = 'Please correct the fields below.'
         return render(request, 'detail.html', context, status=400)
     try:
@@ -117,7 +120,7 @@ def action(request, pk, action):
         return render(request, 'error.html', {'message':str(exc), 'back':pk}, status=409)
     except DatabaseError:
         return render(request, 'error.html', {'message':'Unable to save. Please try again.', 'back':pk}, status=503)
-    messages.success(request, 'Request updated successfully.')
+    messages.success(request, 'Your request has been cancelled.' if action == 'cancel' else 'Request updated successfully.')
     return redirect('detail', pk=pk)
 
 def review(request):

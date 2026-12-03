@@ -1,5 +1,8 @@
+import os
 from datetime import timedelta
+from io import StringIO
 from unittest.mock import patch
+from django.core.management import call_command
 from django.test import TestCase, Client
 from django.urls import reverse
 from django.db import DatabaseError
@@ -160,3 +163,161 @@ class WorkflowTests(TestCase):
         self.signin(self.student)
         self.assertContains(self.client.get('/requests/new/'),'Report a campus issue')
         self.assertContains(self.client.get(f'/requests/{self.ticket.pk}/'),'Request history')
+
+
+class BusyWorkerAndCancelTests(TestCase):
+    """Demo rules: one open job per worker; the owner may cancel before work starts."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.student=User.objects.create_user(username='studentA',password='test-only-password',role='requester')
+        cls.other=User.objects.create_user(username='studentB',password='test-only-password',role='requester')
+        cls.admin=User.objects.create_user(username='admin',password='test-only-password',role='administrator')
+        cls.worker=User.objects.create_user(username='workerA',password='test-only-password',role='worker')
+        cls.worker2=User.objects.create_user(username='workerB',password='test-only-password',role='worker')
+    def setUp(self):
+        self.data={'location':'Library Room 204','category':'Electrical','description':'The projector will not turn on.'}
+        self.first=create_ticket(self.student,self.data)
+        self.second=create_ticket(self.other,dict(self.data,location='Science Hall Room 110'))
+    def post(self,user,ticket,action,**data):
+        self.client.force_login(user)
+        ticket.refresh_from_db()
+        return self.client.post(reverse('action',args=[ticket.pk,action]),{'version':ticket.version,**data})
+    def assertUnchanged(self,ticket,status,worker,version,history):
+        ticket.refresh_from_db()
+        self.assertEqual((ticket.status,ticket.worker,ticket.version,ticket.history.count()),(status,worker,version,history))
+    def test_busy_worker_cannot_take_second_request(self):
+        self.assertEqual(self.post(self.admin,self.first,'assign',worker=self.worker.pk).status_code,302)
+        for step in ('assigned','in_progress'):
+            response=self.post(self.admin,self.second,'assign',worker=self.worker.pk)
+            self.assertContains(response,f'is already working on FT-{self.first.pk:04d}',status_code=409)
+            self.assertUnchanged(self.second,'submitted',None,1,1)
+            if step=='assigned':
+                self.assertEqual(self.post(self.worker,self.first,'start').status_code,302)
+        self.assertEqual(self.post(self.admin,self.second,'assign',worker=self.worker2.pk).status_code,302)
+        self.assertUnchanged(self.second,'assigned',self.worker2,2,2)
+    def test_busy_worker_labelled_and_reassign_to_same_worker_allowed(self):
+        self.post(self.admin,self.first,'assign',worker=self.worker.pk)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(f'/requests/{self.second.pk}/'),f'workerA (busy on FT-{self.first.pk:04d})')
+        self.assertNotContains(self.client.get(f'/requests/{self.first.pk}/'),'busy on')
+        # Re-submitting the current worker is a no-op, not a busy conflict with itself.
+        self.assertEqual(self.post(self.admin,self.first,'assign',worker=self.worker.pk).status_code,302)
+        self.assertUnchanged(self.first,'assigned',self.worker,2,2)
+    def test_worker_free_again_after_resolve_or_cancel(self):
+        self.post(self.admin,self.first,'assign',worker=self.worker.pk)
+        self.post(self.worker,self.first,'start')
+        self.post(self.worker,self.first,'resolve',resolution_note='Replaced the projector cable and tested it.')
+        self.assertEqual(self.post(self.admin,self.second,'assign',worker=self.worker.pk).status_code,302)
+        self.assertEqual(self.post(self.other,self.second,'cancel').status_code,302)
+        third=create_ticket(self.student,dict(self.data,location='Arts Building Room 305'))
+        self.assertEqual(self.post(self.admin,third,'assign',worker=self.worker.pk).status_code,302)
+    def test_owner_cancels_before_work_starts(self):
+        self.assertEqual(self.post(self.student,self.first,'cancel').status_code,302)
+        self.assertUnchanged(self.first,'cancelled',None,2,2)
+        self.post(self.admin,self.second,'assign',worker=self.worker2.pk)
+        self.assertEqual(self.post(self.other,self.second,'cancel').status_code,302)
+        self.assertUnchanged(self.second,'cancelled',self.worker2,3,3)
+        event=self.second.history.last()
+        self.assertEqual((event.action,event.actor,event.changes['status']),
+                         ('Cancelled by requester',self.other,{'old':'assigned','new':'cancelled'}))
+    def test_only_owner_can_cancel(self):
+        self.post(self.admin,self.first,'assign',worker=self.worker.pk)
+        for user in (self.other,self.worker,self.worker2,self.admin):
+            self.assertEqual(self.post(user,self.first,'cancel').status_code,403)
+        self.assertUnchanged(self.first,'assigned',self.worker,2,2)
+    def test_cancel_blocked_once_work_started_or_closed(self):
+        self.post(self.admin,self.first,'assign',worker=self.worker.pk)
+        self.post(self.worker,self.first,'start')
+        self.assertEqual(self.post(self.student,self.first,'cancel').status_code,409)
+        self.assertUnchanged(self.first,'in_progress',self.worker,3,3)
+        self.post(self.worker,self.first,'resolve',resolution_note='Replaced the projector cable and tested it.')
+        self.assertEqual(self.post(self.student,self.first,'cancel').status_code,409)
+        self.assertUnchanged(self.first,'resolved',self.worker,4,4)
+    def test_cancelled_is_read_only_and_still_visible(self):
+        self.post(self.admin,self.second,'assign',worker=self.worker2.pk)
+        self.post(self.other,self.second,'cancel')
+        for user,action,data in [(self.admin,'assign',{'worker':self.worker.pk}),(self.admin,'priority',{'priority':'High'}),
+                                 (self.worker2,'start',{}),(self.other,'cancel',{})]:
+            self.assertEqual(self.post(user,self.second,action,**data).status_code,409)
+        self.assertUnchanged(self.second,'cancelled',self.worker2,3,3)
+        for user in (self.other,self.worker2,self.admin):
+            self.client.force_login(user)
+            response=self.client.get(f'/requests/{self.second.pk}/')
+            self.assertContains(response,'Request cancelled')
+            self.assertNotContains(response,'Cancel this request')
+        for user in (self.student,self.worker):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(f'/requests/{self.second.pk}/').status_code,403)
+    def test_cancel_button_only_for_owner_before_work_starts(self):
+        url=f'/requests/{self.first.pk}/'
+        self.client.force_login(self.student)
+        self.assertContains(self.client.get(url),'Cancel this request')
+        self.post(self.admin,self.first,'assign',worker=self.worker.pk)
+        for user in (self.admin,self.worker):
+            self.client.force_login(user)
+            self.assertNotContains(self.client.get(url),'Cancel this request')
+        self.post(self.worker,self.first,'start')
+        self.client.force_login(self.student)
+        self.assertNotContains(self.client.get(url),'Cancel this request')
+
+
+class DemoScriptTests(TestCase):
+    """Runs the class demo script in docs/DEMO.md end to end, starting from the real seed command."""
+    password='demo-only-password-123'
+    def setUp(self):
+        with patch.dict(os.environ,{'FIXTRACK_DEMO_PASSWORD':self.password}):
+            call_command('seed_demo',stdout=StringIO())
+        self.c={}
+        for name in ('studentA','studentB','admin','workerA','workerB'):
+            self.c[name]=Client()
+            self.assertEqual(self.c[name].post('/login/',{'username':name,'password':self.password}).status_code,302)
+        self.user={u.username:u for u in User.objects.all()}
+    def act(self,who,ticket,action,**data):
+        ticket.refresh_from_db()
+        return self.c[who].post(f'/requests/{ticket.pk}/{action}/',{'version':ticket.version,**data})
+    def view(self,who,ticket):
+        return self.c[who].get(f'/requests/{ticket.pk}/')
+    def test_demo_script_end_to_end(self):
+        # 1. studentA submits requestA.
+        self.c['studentA'].post('/requests/new/',{'location':'Library Room 204','category':'Electrical',
+                                                  'description':'The classroom projector will not turn on.'})
+        req_a=Ticket.objects.get(location='Library Room 204')
+        # 2. admin views it and assigns workerA.
+        self.assertContains(self.view('admin',req_a),'The classroom projector will not turn on.')
+        self.assertEqual(self.act('admin',req_a,'assign',worker=self.user['workerA'].pk).status_code,302)
+        # 3. workerA starts work: In Progress.
+        self.assertEqual(self.act('workerA',req_a,'start').status_code,302)
+        req_a.refresh_from_db(); self.assertEqual(req_a.status,'in_progress')
+        # 4. studentB submits requestB.
+        self.c['studentB'].post('/requests/new/',{'location':'Science Hall Room 110','category':'Plumbing',
+                                                  'description':'The sink faucet keeps dripping after it is closed.'})
+        req_b=Ticket.objects.get(location='Science Hall Room 110')
+        # 5. admin cannot assign requestB to workerA (busy), then assigns workerB.
+        self.assertContains(self.view('admin',req_b),f'workerA (busy on FT-{req_a.pk:04d})')
+        self.assertContains(self.act('admin',req_b,'assign',worker=self.user['workerA'].pk),
+                            'Worker A is already working on',status_code=409)
+        req_b.refresh_from_db(); self.assertEqual((req_b.status,req_b.worker_id,req_b.version),('submitted',None,1))
+        self.assertEqual(self.act('admin',req_b,'assign',worker=self.user['workerB'].pk).status_code,302)
+        # 6. Students and workers cannot see or change each other's requests.
+        for who,ticket in [('studentA',req_b),('studentB',req_a),('workerA',req_b),('workerB',req_a)]:
+            self.assertEqual(self.view(who,ticket).status_code,403)
+            self.assertNotContains(self.c[who].get('/'),ticket.location)
+        self.assertEqual(self.act('workerA',req_b,'start').status_code,403)
+        self.assertEqual(self.act('workerB',req_a,'resolve',resolution_note='Trying to close a job that is not mine.').status_code,403)
+        self.assertEqual(self.act('studentA',req_b,'cancel').status_code,403)
+        # 7. workerA marks requestA done; studentA, workerA and admin see it.
+        note='Replaced the projector cable and verified the display works.'
+        self.assertEqual(self.act('workerA',req_a,'resolve',resolution_note=note).status_code,302)
+        for who in ('studentA','workerA','admin'):
+            response=self.view(who,req_a)
+            self.assertContains(response,'Resolved'); self.assertContains(response,note)
+        # 8. studentB cancels requestB; studentB, workerB and admin see it.
+        self.assertEqual(self.act('studentB',req_b,'cancel').status_code,302)
+        for who in ('studentB','workerB','admin'):
+            response=self.view(who,req_b)
+            self.assertContains(response,'Request cancelled'); self.assertContains(response,'Cancelled by requester')
+        for who in ('studentA','workerA'):
+            self.assertEqual(self.view(who,req_b).status_code,403)
+        req_a.refresh_from_db(); req_b.refresh_from_db()
+        self.assertEqual((req_a.status,req_a.worker,req_a.history.count()),('resolved',self.user['workerA'],4))
+        self.assertEqual((req_b.status,req_b.worker,req_b.history.count()),('cancelled',self.user['workerB'],3))
