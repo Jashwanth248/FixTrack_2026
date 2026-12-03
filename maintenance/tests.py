@@ -156,7 +156,7 @@ class WorkflowTests(TestCase):
         self.assertEqual(response.status_code,503)
         self.ticket.refresh_from_db(); self.assertEqual(self.ticket.priority,'Medium'); self.assertEqual(self.ticket.version,1)
     def test_review_and_forms_render(self):
-        self.assertContains(self.client.get('/review/'),'Preliminary Design Review')
+        self.assertContains(self.client.get('/review/'),'MIDPOINT REVIEW')
         self.signin(self.student)
         self.assertContains(self.client.get('/requests/new/'),'Report a campus issue')
         self.assertContains(self.client.get(f'/requests/{self.ticket.pk}/'),'Request history')
