@@ -36,7 +36,7 @@ python manage.py seed_demo
 
 **The demo password lives in a `.env` file, not in the repository.** Replace `<team demo password>` in the command above with the password the team shared privately. The `.env` file is git-ignored, so it never gets committed (SRS NFR-06). If you forget this step, `seed_demo` stops with "No demo password found" and creates nothing.
 
-`seed_demo` creates the five demo accounts and **no requests**, so the demo starts from an empty board. All five accounts use the password from `.env`. Use it only for these fictional local accounts, and never use a real university password.
+`seed_demo` creates the five demo accounts and six fictional Submitted requests, so the dashboard has content immediately. All five accounts use the password from `.env`. Use it only for these fictional local accounts, and never use a real university password.
 
 | Username | Role | Shown in the app as |
 |---|---|---|
@@ -77,49 +77,46 @@ Each page shows who is signed in and their role in the top-right corner.
 
 ## 4. The demo script
 
-On a freshly seeded database, requestA becomes **FT-0001** (URL `/requests/1/`) and requestB becomes **FT-0002** (URL `/requests/2/`). If you have rehearsed on the same database, the numbers will be higher. Use the number shown on screen.
+On a fresh database, the sample requests are already listed. Find the projector at Library Room 204 for studentA and the sink at Science Hall Room 110 for studentB. Use the ticket IDs shown on screen.
 
-### Step 1: studentA submits requestA
+### Step 1: studentA creates a fresh request
 
 1. Sign in as **studentA**.
-2. Click **+ New request**.
-3. Building and room: `Library Room 204`. Category: `Electrical`. Description: `The classroom projector will not turn on.`
-4. Click **Submit request**.
-
-**Show:** the request page for FT-0001, status **Submitted**, priority Medium, "Unassigned", and one history entry.
+2. Click **+ New request** and type a building and room, for example `Engineering Annex, Room 999`.
+3. Choose Electrical and enter `A projector is not turning on in the classroom.`
+4. Submit. Show the new ticket ID and its Submitted status. The six seeded sample requests remain available on the dashboard.
 
 ### Step 2: admin views requestA and assigns workerA
 
-1. Sign in as **admin**. The dashboard lists **every** request; FT-0001 is there.
-2. Open FT-0001. The admin sees the student's full report.
+1. Sign in as **admin**. The dashboard lists **every** request; the seeded projector request is there.
+2. Open the seeded projector request. The admin sees the student's full report.
 3. In **Coordinate this repair**, choose `workerA` and click **Assign worker**.
 
 **Show:** status **Assigned**, assigned to Worker A, and a new history entry by Admin.
 
 ### Step 3: workerA starts work
 
-1. Sign in as **workerA**. **Your work queue** shows only FT-0001.
+1. Sign in as **workerA**. **Your work queue** shows only the seeded projector request.
 2. Open it and click **Start work**.
 
 **Show:** status **In Progress**.
 
-### Step 4: studentB submits requestB
+### Step 4: studentB opens the seeded sink request
 
-1. Sign in as **studentB**. The dashboard is empty: studentB cannot see studentA's request.
-2. Click **+ New request**. Building and room: `Science Hall Room 110`. Category: `Plumbing`. Description: `The sink faucet keeps dripping after it is closed.`
-3. Click **Submit request**. This is FT-0002.
+1. Sign in as **studentB**. The dashboard shows studentB's own sample requests, not studentA's.
+2. Open the sink request at `Science Hall Room 110`.
 
 ### Step 5: admin cannot give requestB to workerA, assigns workerB instead
 
-1. As **admin**, open FT-0002.
-2. Open the worker dropdown. It reads **`workerA (busy on FT-0001)`**.
+1. As **admin**, open the seeded sink request.
+2. Open the worker dropdown. It reads **`workerA (busy on the seeded projector request)`**.
 3. Choose `workerA` anyway and click **Assign worker**.
 
-**Show:** the portal refuses: *"Worker A is already working on FT-0001. Choose a worker who is free."* Click **Reload request**. FT-0002 is still Submitted and Unassigned. The rule is enforced on the server, not just by the label.
+**Show:** the portal refuses: *"Worker A is already working on the seeded projector request. Choose a worker who is free."* Click **Reload request**. the seeded sink request is still Submitted and Unassigned. The rule is enforced on the server, not just by the label.
 
 4. Choose `workerB` and click **Assign worker**.
 
-**Show:** FT-0002 is **Assigned** to Worker B.
+**Show:** the seeded sink request is **Assigned** to Worker B.
 
 > A worker counts as busy while they have a request that is Assigned or In Progress. They are free again once that request is Resolved or Cancelled.
 
@@ -129,17 +126,17 @@ Do each check in that person's session. Type the URL into the address bar direct
 
 | Signed in as | Try | Result |
 |---|---|---|
-| studentA | dashboard | only FT-0001 is listed |
+| studentA | dashboard | only the seeded projector request is listed |
 | studentA | `http://127.0.0.1:8000/requests/2/` | **"You do not have access to this request or action."** |
 | studentB | `http://127.0.0.1:8000/requests/1/` | access denied |
-| workerA | dashboard, then `/requests/2/` | only FT-0001 listed; FT-0002 denied |
-| workerB | dashboard, then `/requests/1/` | only FT-0002 listed; FT-0001 denied |
+| workerA | dashboard, then `/requests/2/` | only the seeded projector request listed; the seeded sink request denied |
+| workerB | dashboard, then `/requests/1/` | only the seeded sink request listed; the seeded projector request denied |
 
 Workers also cannot *modify* the other request. The action buttons never appear for them, and the server rejects a direct form post with the same access-denied page. The automated rehearsal in section 2 checks those direct posts.
 
 ### Step 7: workerA marks requestA done
 
-1. As **workerA**, open FT-0001.
+1. As **workerA**, open the seeded projector request.
 2. In **Record the fix**, enter `Replaced the projector cable and verified the display works.`
 3. Click **Resolve request**.
 
@@ -147,7 +144,7 @@ Workers also cannot *modify* the other request. The action buttons never appear 
 
 Then show that the update is visible to everyone involved:
 
-- **studentA**: open FT-0001 (refresh if already open). Resolved, the note, and the full history (Submitted, Worker assigned, Work started, Resolved).
+- **studentA**: open the seeded projector request (refresh if already open). Resolved, the note, and the full history (Submitted, Worker assigned, Work started, Resolved).
 - **workerA**: same page, same history.
 - **admin**: same page, same history. The dashboard tile **Resolved** now reads 1.
 
@@ -155,23 +152,23 @@ Pages update when you load or refresh them. There are no live pop-up notificatio
 
 ### Step 8: studentB cancels requestB
 
-1. As **studentB**, open FT-0002. Because work has not started yet, the page offers **Cancel this request**.
+1. As **studentB**, open the seeded sink request. Because work has not started yet, the page offers **Cancel this request**.
 2. Click it.
 
 **Show:** status **Cancelled**, and a history entry "Cancelled by requester" by Student B.
 
 Then show that the update is visible to everyone involved:
 
-- **studentB**: FT-0002 shows **Request cancelled**.
-- **workerB**: FT-0002 is still in their queue, shown as Cancelled, with the same history. There is nothing left to do on it.
-- **admin**: FT-0002 is Cancelled; assign and priority controls are gone. The **Cancelled** tile reads 1.
-- studentA and workerA still get access denied for FT-0002.
+- **studentB**: the seeded sink request shows **Request cancelled**.
+- **workerB**: the seeded sink request is still in their queue, shown as Cancelled, with the same history. There is nothing left to do on it.
+- **admin**: the seeded sink request is Cancelled; assign and priority controls are gone. The **Cancelled** tile reads 1.
+- studentA and workerA still get access denied for the seeded sink request.
 
 > Students can cancel only their own requests, and only before work starts (Submitted or Assigned). Once a request is Resolved or Cancelled it is read-only for everyone.
 
 ## 5. Running the demo again
 
-The seed command never overwrites existing accounts or requests. To start over from an empty board:
+The seed command never overwrites existing accounts or requests. To restore the six sample requests:
 
 1. Stop the server (`Ctrl+C`).
 2. Move `db.sqlite3` out of the project folder (or delete it if you are sure you don't need it).
@@ -187,9 +184,9 @@ To show the finished result without clicking through every step (for screenshots
 python manage.py demo_end_state
 ```
 
-It plays steps 1 to 8 through the same workflow rules the web pages use, including the refused workerA assignment. Afterwards FT-0001 (Library Room 204) is **Resolved** by Worker A and FT-0002 (Science Hall Room 110) is **Cancelled** by Student B, each with its full history. Sign in as any account to show who can see what.
+It runs the workflow rules on the seeded projector and sink requests, including the refused workerA assignment. Afterwards the projector request at Library Room 204 is **Resolved** by Worker A and the sink request at Science Hall Room 110 is **Cancelled** by Student B, each with its full history. Sign in as any account to show who can see what.
 
-It only runs when the five accounts exist and there are no requests yet. Otherwise it stops without changing anything. To use it after a rehearsal, reset first (steps 1 to 3 above), then run it.
+It runs only when the seeded projector and sink requests are still Submitted. Otherwise it stops without changing anything. To use it after a rehearsal, reset first (steps 1 to 3 above), then run it.
 
 ## 6. Troubleshooting
 
@@ -207,7 +204,7 @@ This is a classroom prototype. Django's development server is for `localhost` on
 
 ## Final-review additions
 
-Select the building/room from the dropdown. After assignment, return to the dashboard and
+Type the building and room in the text field. After assignment, return to the dashboard and
 point out “Worker assigned · Administrator”. Combine location with status/category/priority,
 then clear filters. Open history to show actor roles and Worker A/Worker B names rather than
 numeric IDs. New audit entries preserve the role and assignment name at event time.

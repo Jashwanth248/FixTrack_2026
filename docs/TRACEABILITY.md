@@ -7,8 +7,8 @@ is historical and its pending automation statements are superseded by this table
 | Requirement | Implementation | Current automated evidence |
 |---|---|---|
 | FR-01–04 | views, middleware, Django auth | AuthenticationTests (TC-01–04) |
-| FR-05/06 | forms.py, locations.py, report view | TC-05/06; FinalReviewTests location allowlist/no-write tests |
-| FR-07/09/21 | dashboard, visible_tickets, dashboard.html | TC-07/09/21; combined location/pagination/scope and query-count tests |
+| FR-05/06 | forms.py, report view | TC-05/06; FinalReviewTests custom location, bounds and trimming tests |
+| FR-07/09/21 | dashboard, visible_tickets, dashboard.html | TC-07/09/21; combined dynamic location/pagination/scope and query-count tests |
 | FR-08/16/25 | services, History, detail_context, detail.html | TC-08/16/25; role/worker-name snapshot, legacy and reassignment tests |
 | FR-10–13/19/22 | services update_ticket | WorkflowTests TC-10–13/19/22 |
 | FR-14/15/17/18 | permission, version and atomic transaction checks | AccessAndIntegrityTests TC-14–18; existing rollback/security tests |

@@ -2,30 +2,33 @@
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from .test_srs_acceptance import SrsTestCase
-from .locations import LOCATION_CHOICES
 from .models import History, Ticket, User
 from .services import update_ticket
 
 
 class FinalReviewTests(SrsTestCase):
-    def test_location_allowlist_rejects_unknown_and_whitespace_without_writes(self):
+    def test_location_text_field_accepts_custom_values_and_rejects_bad_bounds(self):
         existing = self.new_ticket()
         before = self.snapshot(existing)
         client = self.as_user(self.req_a)
-        for location in ('Unknown room', ' Library Room 204 ', '', '<script>alert(1)</script>'):
+        response = client.get('/requests/new/')
+        self.assertContains(response, '<input type="text" name="location"')
+        for location in ('Engineering Annex, Room 999', ' Library Room 204 '):
+            response = client.post('/requests/new/', {**self.report, 'location': location})
+            self.assertEqual(response.status_code, 302)
+        ticket = Ticket.objects.latest('id')
+        self.assertEqual(ticket.location, 'Library Room 204')
+        for location in ('ab', 'x' * 101, '  '):
             response = client.post('/requests/new/', {**self.report, 'location': location})
             self.assertEqual(response.status_code, 400)
             self.assertIn('location', response.context['form'].errors)
-            self.assertEqual((Ticket.objects.count(), History.objects.count()), (1, 1))
-            self.assertEqual(self.snapshot(existing), before)
-        for location, _ in LOCATION_CHOICES:
-            self.assertEqual(client.post('/requests/new/', {**self.report, 'location': location}).status_code, 302)
+        self.assertEqual(self.snapshot(existing), before)
 
     def test_location_filters_combine_preserve_paging_and_authorization(self):
         for _ in range(21):
             self.new_ticket()
         self.new_ticket(self.req_b)
-        self.new_ticket(location=LOCATION_CHOICES[1][0])
+        self.new_ticket(location='Science Hall, Room 110')
         query = {'location': self.report['location'], 'status': 'submitted',
                  'category': 'Electrical', 'priority': 'Medium'}
         client = self.as_user(self.req_a)
@@ -36,7 +39,7 @@ class FinalReviewTests(SrsTestCase):
         self.assertEqual(len(second.context['page']), 1)
         self.assertTrue(all(t.owner_id == self.req_a.pk for t in second.context['page']))
         self.assertEqual(self.as_user(self.req_b).get('/', query).context['page'].paginator.count, 1)
-        self.assertEqual(self.as_user(self.worker_b).get('/', query).context['page'].paginator.count, 0)
+        self.assertEqual(self.as_user(self.worker_b).get('/', query).status_code, 400)
         self.assertContains(client.get('/', {**query, 'category': 'HVAC'}), 'No matching requests')
         for key in query:
             self.assertEqual(client.get('/', {**query, key: 'invalid'}).status_code, 400)

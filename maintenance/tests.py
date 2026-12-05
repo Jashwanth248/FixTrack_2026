@@ -115,8 +115,8 @@ class WorkflowTests(TestCase):
         for location,description in [('Library Room 204','d'*10),('Science Hall Room 110','d'*1000)]:
             self.assertEqual(self.client.post('/requests/new/',dict(self.data,location=location,description=description)).status_code,302)
         before = Ticket.objects.count()
-        self.assertEqual(self.client.post('/requests/new/',dict(self.data,location='  Library Room 204  ')).status_code,400)
-        self.assertEqual(Ticket.objects.count(), before)
+        self.assertEqual(self.client.post('/requests/new/',dict(self.data,location='  Library Room 204  ')).status_code,302)
+        self.assertEqual(Ticket.objects.count(), before + 1)
     def test_server_fields_rejected(self):
         self.signin(self.student)
         self.assertEqual(self.client.post('/requests/new/',dict(self.data,owner=self.other.pk)).status_code,400)
@@ -283,20 +283,16 @@ class DemoScriptTests(TestCase):
     def view(self,who,ticket):
         return self.c[who].get(f'/requests/{ticket.pk}/')
     def test_demo_script_end_to_end(self):
-        # 1. studentA submits requestA.
-        self.c['studentA'].post('/requests/new/',{'location':'Library Room 204','category':'Electrical',
-                                                  'description':'The classroom projector will not turn on.'})
-        req_a=Ticket.objects.get(location='Library Room 204')
+        # 1. Start with the request seeded for the demo.
+        req_a=Ticket.objects.get(location='Library Room 204', owner=self.user['studentA'])
         # 2. admin views it and assigns workerA.
         self.assertContains(self.view('admin',req_a),'The classroom projector will not turn on.')
         self.assertEqual(self.act('admin',req_a,'assign',worker=self.user['workerA'].pk).status_code,302)
         # 3. workerA starts work: In Progress.
         self.assertEqual(self.act('workerA',req_a,'start').status_code,302)
         req_a.refresh_from_db(); self.assertEqual(req_a.status,'in_progress')
-        # 4. studentB submits requestB.
-        self.c['studentB'].post('/requests/new/',{'location':'Science Hall Room 110','category':'Plumbing',
-                                                  'description':'The sink faucet keeps dripping after it is closed.'})
-        req_b=Ticket.objects.get(location='Science Hall Room 110')
+        # 4. Use the second request seeded for the demo.
+        req_b=Ticket.objects.get(location='Science Hall Room 110', owner=self.user['studentB'])
         # 5. admin cannot assign requestB to workerA (busy), then assigns workerB.
         self.assertContains(self.view('admin',req_b),f'workerA (busy on FT-{req_a.pk:04d})')
         self.assertContains(self.act('admin',req_b,'assign',worker=self.user['workerA'].pk),
@@ -347,6 +343,7 @@ class SeedPasswordTests(TestCase):
         self.seed_with('# FixTrack local settings\nOTHER=1\nFIXTRACK_DEMO_PASSWORD="quoted-test-password"\n')
         self.assertEqual(sorted(User.objects.values_list('username',flat=True)),
                          ['admin','studentA','studentB','workerA','workerB'])
+        self.assertEqual(Ticket.objects.count(), 6)
         for user in User.objects.all():
             self.assertTrue(user.check_password('quoted-test-password'))
             self.assertNotIn('quoted-test-password',user.password)
@@ -363,7 +360,7 @@ class DemoEndStateTests(TestCase):
         self.seed()
         call_command('demo_end_state',stdout=StringIO())
         u={x.username:x for x in User.objects.all()}
-        req_a=Ticket.objects.get(location='Library Room 204'); req_b=Ticket.objects.get(location='Science Hall Room 110')
+        req_a=Ticket.objects.get(location='Library Room 204', owner=u['studentA']); req_b=Ticket.objects.get(location='Science Hall Room 110', owner=u['studentB'])
         self.assertEqual((req_a.owner,req_a.worker,req_a.status,req_a.version),(u['studentA'],u['workerA'],'resolved',4))
         self.assertEqual(req_a.resolution_note,'Replaced the projector cable and verified the display works.')
         self.assertEqual((req_b.owner,req_b.worker,req_b.status,req_b.version),(u['studentB'],u['workerB'],'cancelled',3))
@@ -381,6 +378,6 @@ class DemoEndStateTests(TestCase):
             call_command('demo_end_state',stdout=StringIO())
         self.seed()
         call_command('demo_end_state',stdout=StringIO())
-        with self.assertRaisesMessage(CommandError,'Requests already exist'):
+        with self.assertRaisesMessage(CommandError,'Expected the untouched seeded projector and sink requests'):
             call_command('demo_end_state',stdout=StringIO())
-        self.assertEqual(Ticket.objects.count(),2)
+        self.assertEqual(Ticket.objects.count(),6)
