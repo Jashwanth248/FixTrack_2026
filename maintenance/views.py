@@ -13,7 +13,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_http_methods
 from .models import Ticket, User, LoginAttempt, History
-from .locations import LOCATION_CHOICES
 from .forms import ReportForm, ActionForm, AssignForm, PriorityForm, ResolveForm
 from .services import visible_tickets, can_read, can_act, create_ticket, update_ticket, Conflict
 
@@ -53,8 +52,9 @@ def sign_out(request):
 def dashboard(request):
     qs = visible_tickets(request.user)
     counts = [(label, qs.filter(status=value).count()) for value,label in Ticket.Status.choices]
+    location_values = list(qs.order_by().values_list('location', flat=True).distinct())
     choices = {'status': Ticket.Status.choices, 'category': Ticket.Category.choices,
-               'priority': Ticket.Priority.choices, 'location': LOCATION_CHOICES}
+               'priority': Ticket.Priority.choices, 'location': [(v, v) for v in location_values]}
     selected = {k: request.GET.get(k, '') for k in choices}
     if any(value and value not in dict(choices[field]) for field, value in selected.items()):
         return HttpResponseBadRequest('Invalid filter. Clear filters and try again.')
@@ -69,7 +69,7 @@ def dashboard(request):
         ticket.last_role_label = dict(User.Role.choices).get(ticket.last_actor_role, 'Role not recorded')
     return render(request, 'dashboard.html', {'page':page,'counts':counts,'selected':selected,
         'statuses':Ticket.Status.choices,'categories':Ticket.Category.choices,'priorities':Ticket.Priority.choices,
-        'locations': LOCATION_CHOICES, 'query':urlencode({k: v for k, v in selected.items() if v})})
+        'locations': choices['location'], 'query':urlencode({k: v for k, v in selected.items() if v})})
 
 @login_required
 @require_http_methods(['GET', 'POST'])

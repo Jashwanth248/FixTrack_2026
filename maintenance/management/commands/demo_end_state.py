@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from maintenance.models import Ticket, User
-from maintenance.services import Conflict, create_ticket, update_ticket
+from maintenance.services import Conflict, update_ticket
 from .seed_demo import DEMO_ACCOUNTS
 
 REQUEST_A = {'location': 'Library Room 204', 'category': 'Electrical',
@@ -20,24 +20,23 @@ class Command(BaseCommand):
         users = {u.username: u for u in User.objects.filter(username__in=names)}
         if len(users) != len(names):
             raise CommandError('The demo accounts are missing. Run "python manage.py seed_demo" first.')
-        if Ticket.objects.exists():
-            raise CommandError('Requests already exist. This command only runs on a freshly seeded database, '
-                               'so it never mixes with real work. See docs/DEMO.md to reset.')
+        req_a = Ticket.objects.filter(owner=users['studentA'], description=REQUEST_A['description']).first()
+        req_b = Ticket.objects.filter(owner=users['studentB'], description=REQUEST_B['description']).first()
+        if not req_a or not req_b or req_a.status != Ticket.Status.SUBMITTED or req_b.status != Ticket.Status.SUBMITTED:
+            raise CommandError('Expected the untouched seeded projector and sink requests. Reset the demo database first.')
         with transaction.atomic():
-            req_a, req_b = self.play_script(users)
+            req_a, req_b = self.play_script(users, req_a, req_b)
         self.stdout.write(self.style.SUCCESS('Database is now in the end-of-demo state.'))
         self.stdout.write(f'  FT-{req_a.pk:04d} {req_a.location}: Resolved by Worker A (studentA, workerA, admin can view)')
         self.stdout.write(f'  FT-{req_b.pk:04d} {req_b.location}: Cancelled by Student B (studentB, workerB, admin can view)')
 
-    def play_script(self, u):
+    def play_script(self, u, req_a, req_b):
         """The docs/DEMO.md steps, through the same services the web pages use."""
         def act(user, ticket, action, **data):
             return update_ticket(user, ticket.pk, action, {'version': ticket.version, **data})
 
-        req_a = create_ticket(u['studentA'], REQUEST_A)                       # step 1
         req_a = act(u['admin'], req_a, 'assign', worker=u['workerA'])        # step 2
         req_a = act(u['workerA'], req_a, 'start')                            # step 3
-        req_b = create_ticket(u['studentB'], REQUEST_B)                       # step 4
         try:                                                                  # step 5: refused, no change
             act(u['admin'], req_b, 'assign', worker=u['workerA'])
         except Conflict:

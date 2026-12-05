@@ -8,11 +8,10 @@ It does not assert instructor approval or human team sign-off.
 
 - Existing FR-01–04 authentication/session requirements and FR-10–18 authorization,
   workflow, version conflict and transaction requirements remain in effect.
-- FR-05/06: requester reports select exactly `Library Room 204` or `Science Hall Room 110`.
-  These are fictional locations already used by the demo, defined once in
-  `maintenance/locations.py`. Unknown, blank or whitespace-padded location values return
-  HTTP 400 with a field error and no database writes. Description is trimmed, 10–1000
-  characters; category must be one of the model choices. Original reports remain immutable.
+- FR-05/06: requester types a building and room as free text (3–100 characters). Django
+  trims surrounding whitespace. Blank, too short or too long values return HTTP 400 and do
+  not create data. Category must be one of the model choices. Description is trimmed,
+  10–1000 characters; original reports remain immutable.
 - FR-07: scoped dashboards show ID, location, category, status, priority, updated time,
   latest action and recorded actor role. Sort by updated time then ID descending; 20 rows
   per page. No history displays “No recorded activity”. Latest-event lookup uses SQL
@@ -22,8 +21,8 @@ It does not assert instructor approval or human team sign-off.
   actor role at event time; later role changes do not rewrite earlier roles. Actor names
   are current account display names. History and ticket updates commit atomically.
 - FR-09/21: status/category/priority/location filters use AND logic within the authorized
-  queryset, survive pagination and reject unknown values with HTTP 400. Location options
-  are public fictional reference data, not evidence that any matching ticket exists.
+  queryset and survive pagination. Location filter choices come from only the signed-in
+  user’s visible tickets, so they do not disclose other users’ locations.
 - FR-19: reassignment immediately moves worker access. A worker with an Assigned or
   In Progress ticket cannot take another open job. Current-value updates are no-ops.
 - FR-20: owners may cancel Submitted or Assigned requests. Cancellation keeps assigned
@@ -35,9 +34,7 @@ It does not assert instructor approval or human team sign-off.
 
 Migration 0003 adds a blank-default actor_role column. It deliberately does not infer past
 roles from current accounts. Earlier events display “Role not recorded”; earlier worker
-IDs resolve to current display names in one bulk query. Existing free-text locations remain
-visible on unfiltered dashboards and details but cannot be selected for new submissions.
-The fixed demo list is the only location filter list. No ticket/history is deleted or rewritten.
+IDs resolve to current display names in one bulk query. Existing locations remain visible on dashboards and details. New typed locations are allowed; dashboard filter options reflect only tickets visible to the current user. No ticket/history is deleted or rewritten.
 Back up the database before upgrading; keep the backup outside Git.
 
 ## Release evidence and approval

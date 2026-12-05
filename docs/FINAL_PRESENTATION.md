@@ -58,8 +58,8 @@ stateDiagram-v2
   The remaining human/NFR checks are listed honestly in TRACEABILITY.md.
 - Why store the actor role? It preserves the role used at the time of the event. Old events
   cannot recover roles that were never stored, so they are labeled “Role not recorded”.
-- Why a controlled location list? It prevents inconsistent spelling and makes filters reliable.
-  The two locations are fictional examples already used by the class demo.
+- Why allow a typed location? It lets a requester report a room not already in the demo.
+  The dashboard builds filter choices from only the tickets that user may see.
 
 Before presenting: merge the reviewed PR, pull main, back up existing data, migrate, rehearse
 with separate browser sessions, and confirm the exact presented commit's CI result. Keep the

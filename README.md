@@ -39,14 +39,14 @@ Windows: use `py -3.12 -m venv ftenv`, then `ftenv\Scripts\activate`, followed b
 | workerA | Worker | Start and resolve assigned work |
 | workerB | Worker | Demonstrate unassigned-worker restrictions |
 
-`admin` is an application role, not a Django superuser. The seed creates no requests, so the demo starts from an empty board. The seed command refuses to overwrite existing accounts. For a fresh disposable demo, stop the server, rename `db.sqlite3` to a backup outside this repository, then run migrate and seed again. Do not reset during a presentation or while another person is using the app.
+`admin` is an application role, not a Django superuser. The seed creates six fictional submitted requests so the dashboard has sample content immediately. The demo locations can be typed as free text. The seed command refuses to overwrite existing accounts. For a fresh disposable demo, stop the server, rename `db.sqlite3` to a backup outside this repository, then run migrate and seed again. Do not reset during a presentation or while another person is using the app.
 
 After initial installation, the app runs offline: styles and diagrams are bundled locally. Start the server again with the virtual environment active on presentation day. Django's development server is for localhost only; do not expose this demo to the internet.
 
 ## What works
 
 - Requester, administrator, and worker access.
-- Reports with a controlled fictional location list, category, and description.
+- Reports with a typed building and room, category, and description.
 - Dashboards with latest activity and actor role, four combined filters, and 20-row pagination.
 - Assignment/reassignment, priority, start work, and resolution notes.
 - One open job per worker: a worker with an Assigned or In Progress request cannot be given another.
@@ -92,4 +92,5 @@ python manage.py runserver 127.0.0.1:8000
 
 Do not run `seed_demo` again on an existing database. Migration 0003 preserves tickets and
 history; old roles display “Role not recorded” because their historical value is unknown.
+A fresh demo seed creates six fictional requests.
 See [final presentation notes](docs/FINAL_PRESENTATION.md) for a 25-minute talk and 15-minute Q&A.
