@@ -1,3 +1,5 @@
+> Historical draft: use [FINAL_REQUIREMENTS.md](FINAL_REQUIREMENTS.md) for the current implementation baseline. Original wording is preserved below.
+
 # FixTrack SRS V1.0
 
 > Imported from the October 17 proposed SRS draft. The prototype status is tracked separately in TRACEABILITY.md. Team approval is still to be recorded.

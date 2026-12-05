@@ -25,3 +25,13 @@ Keerthi reviews scope and interface decisions; Jashwanth reviews backend/data ru
 OpenAI. (2026). *ChatGPT* [Large language model]. https://chatgpt.com/
 
 Django Software Foundation. (n.d.). *Django 5.2 documentation*. https://docs.djangoproject.com/en/5.2/
+
+## Final candidate update — December 4, 2026 (Pacific)
+
+At Jashwanth's request, Codex implemented the attached developer handoff: fictional
+location picker/filter, latest dashboard activity, audit role/name snapshots, safe schema
+upgrade, regression tests and final documentation. Existing authorization, state and atomic
+transaction checks were retained. Automated evidence is in VERIFICATION.md and the PR CI.
+The security tests now distinguish public location choices from private ticket data.
+Human review is still required: no team signatures or independent human review are invented.
+Record reviewer, date, reviewed commit, findings and decision in the PR before final acceptance.

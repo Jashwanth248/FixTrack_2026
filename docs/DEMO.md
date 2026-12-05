@@ -204,3 +204,11 @@ It only runs when the five accounts exist and there are no requests yet. Otherwi
 | `no such table` errors | Run `python manage.py migrate`. |
 
 This is a classroom prototype. Django's development server is for `localhost` only; don't expose it to a network.
+
+## Final-review additions
+
+Select the building/room from the dropdown. After assignment, return to the dashboard and
+point out “Worker assigned · Administrator”. Combine location with status/category/priority,
+then clear filters. Open history to show actor roles and Worker A/Worker B names rather than
+numeric IDs. New audit entries preserve the role and assignment name at event time.
+Old records from before migration 0003 honestly show “Role not recorded”.

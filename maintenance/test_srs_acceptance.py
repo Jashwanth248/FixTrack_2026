@@ -4,14 +4,10 @@ Each test is named after its STP test ID (SQAP 5.1) and checks the pass conditio
 "Unchanged" means status, priority, worker, version, note, update time and history are identical
 before and after (STP 7.5), so a test checks the effect, not only the status code (SQAP 7.7.1).
 
-Parts of a requirement that are not built yet are written as real tests and marked
-@expectedFailure with the gap named above them. They run on every build, never count as a pass
-(SQAP 7.8), and turn into an "unexpected success" failure once the feature exists, so the marker
-must then be removed.
+All functional acceptance cases are required to pass without expected failures.
 """
 import re
 from datetime import timedelta
-from unittest import expectedFailure
 from unittest.mock import patch
 
 from django.db import DatabaseError
@@ -147,8 +143,6 @@ class SubmitAndViewTests(SrsTestCase):
         self.assertEqual(ticket.history.count(), 1)
         self.assertContains(client.get(response.url), f'FT-{ticket.pk:04d}')
 
-    # Gap: location is free text. SRS 3.6.1 needs a seeded building/room list (CDR open item, T08).
-    @expectedFailure
     def test_tc05_location_is_picked_from_seeded_building_and_room_list(self):
         self.assertContains(self.as_user(self.req_a).get('/requests/new/'), '<select name="location"')
 
@@ -158,8 +152,8 @@ class SubmitAndViewTests(SrsTestCase):
                     ('category', 'Unsupported')]
         for field, value in rejected:
             response = client.post('/requests/new/', {**self.report, field: value})
-            self.assertContains(response, 'Please correct the highlighted fields')
-            self.assertContains(response, self.report['location'])  # entered values are kept
+            self.assertContains(response, 'Please correct the highlighted fields', status_code=400)
+            self.assertContains(response, self.report['location'], status_code=400)  # entered values are kept
         self.assertEqual(Ticket.objects.count(), 0)
         for description in [' ' + 'd' * 10 + ' ', 'd' * 1000]:
             self.assertEqual(client.post('/requests/new/', {**self.report, 'description': description}).status_code, 302)
@@ -180,11 +174,9 @@ class SubmitAndViewTests(SrsTestCase):
         other.refresh_from_db()
         self.assertEqual(other.resolution_note, 'n' * 10)
 
-    # Gap: location is free text, so a value outside the seeded list cannot be rejected yet (T08).
-    @expectedFailure
     def test_tc06_location_not_in_list_is_rejected(self):
         response = self.as_user(self.req_a).post('/requests/new/', {**self.report, 'location': 'Not A Real Room 999'})
-        self.assertContains(response, 'Please correct the highlighted fields')
+        self.assertContains(response, 'Please correct the highlighted fields', status_code=400)
 
     def test_tc07_dashboard_scope_and_order(self):
         own_old = self.new_ticket(location='Own older room')
@@ -199,8 +191,6 @@ class SubmitAndViewTests(SrsTestCase):
         self.assertEqual(ids(self.worker_b), [])
         self.assertEqual(ids(self.admin), [assigned.pk, theirs.pk, own_new.pk, own_old.pk])
 
-    # Gap: dashboard rows don't show the last action and the actor's role (FR-07, PDR-1, T07).
-    @expectedFailure
     def test_tc07_dashboard_row_shows_last_action_and_actor_role(self):
         self.drive(self.new_ticket(), 'assigned')
         response = self.as_user(self.req_a).get('/')
@@ -233,8 +223,6 @@ class SubmitAndViewTests(SrsTestCase):
         self.assertEqual(locations('?status=submitted&category=Electrical'), ['Electrical submitted'])
         self.assertContains(client.get('/?status=resolved&category=HVAC'), 'No matching requests')
 
-    # Gap: the dashboard has no location filter; FR-09 lists status, category and location (T08).
-    @expectedFailure
     def test_tc09_location_filter(self):
         self.new_ticket(location='Library Room 204')
         self.new_ticket(location='Science Hall Room 110')
@@ -386,7 +374,8 @@ class AccessAndIntegrityTests(SrsTestCase):
         self.assertEqual([(e.action, e.actor) for e in entries], [
             ('Submitted', self.req_a), ('Worker assigned', self.admin), ('Worker assigned', self.admin),
             ('Priority changed', self.admin), ('Work started', self.worker_b), ('Resolved', self.worker_b)])
-        self.assertEqual(entries[2].changes, {'worker_id': {'old': self.worker_a.pk, 'new': self.worker_b.pk}})
+        self.assertEqual(entries[2].changes, {'worker_id': {'old': self.worker_a.pk, 'new': self.worker_b.pk,
+                                                         'old_name': 'Worker A', 'new_name': 'Worker B'}})
         self.assertEqual(entries[3].changes, {'priority': {'old': 'Medium', 'new': 'High'}})
         for entry in entries:
             self.assertEqual(entry.created_at.utcoffset(), timedelta(0))
@@ -394,8 +383,6 @@ class AccessAndIntegrityTests(SrsTestCase):
             self.assertEqual(self.act(self.admin, ticket, route).status_code, 403)
         self.assertEqual(ticket.history.count(), 6)
 
-    # Gap: history stores the actor but no actor-role snapshot (FR-16; CDR playbook, T07).
-    @expectedFailure
     def test_tc16_history_entry_records_actor_role(self):
         self.assertIn('actor_role', [field.name for field in History._meta.get_fields()])
 
@@ -451,7 +438,8 @@ class CrossRoleTests(SrsTestCase):
         self.assertContains(self.as_user(self.admin).get('/'), self.report['location'])
         self.assertContains(self.view(self.admin, ticket), self.report['description'])
         for worker in (self.worker_a, self.worker_b):
-            self.assertNotContains(self.as_user(worker).get('/'), self.report['location'])
+            self.assertNotContains(self.as_user(worker).get('/'), self.report['description'])
+            self.assertNotIn(ticket.pk, [t.pk for t in self.as_user(worker).get('/').context['page']])
             self.assertEqual(self.view(worker, ticket).status_code, 403)
         update_ticket(self.admin, ticket.pk, 'assign', {'worker': self.worker_a, 'version': ticket.version})
         self.assertContains(self.as_user(self.worker_a).get('/'), self.report['location'])
@@ -497,9 +485,6 @@ class CrossRoleTests(SrsTestCase):
             self.assertIn('UTC', entry)
             self.assertIn('→', entry)  # old → new values
 
-    # Gap: history shows the actor's name but not their role, and shows worker_id instead of the
-    # worker's name (FR-25; CDR known gap, T07).
-    @expectedFailure
     def test_tc25_history_shows_actor_role_and_worker_name(self):
         ticket = self.drive(self.new_ticket(), 'assigned')
         history = self.timeline(self.view(self.req_a, ticket))

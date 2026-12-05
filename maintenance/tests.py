@@ -110,12 +110,13 @@ class WorkflowTests(TestCase):
         self.signin(self.student)
         for field,value in [('location','ab'),('location','a'*101),('description','a'*9),('description','a'*1001),('category','Unsupported')]:
             response=self.client.post('/requests/new/',dict(self.data,**{field:value}))
-            self.assertContains(response,'Please correct the highlighted fields')
+            self.assertContains(response,'Please correct the highlighted fields',status_code=400)
         self.assertEqual(Ticket.objects.count(),1)
-        for location,description in [('abc','d'*10),('a'*100,'d'*1000)]:
+        for location,description in [('Library Room 204','d'*10),('Science Hall Room 110','d'*1000)]:
             self.assertEqual(self.client.post('/requests/new/',dict(self.data,location=location,description=description)).status_code,302)
-        self.client.post('/requests/new/',dict(self.data,location='  Valid room  '))
-        self.assertTrue(Ticket.objects.filter(location='Valid room').exists())
+        before = Ticket.objects.count()
+        self.assertEqual(self.client.post('/requests/new/',dict(self.data,location='  Library Room 204  ')).status_code,400)
+        self.assertEqual(Ticket.objects.count(), before)
     def test_server_fields_rejected(self):
         self.signin(self.student)
         self.assertEqual(self.client.post('/requests/new/',dict(self.data,owner=self.other.pk)).status_code,400)
@@ -305,7 +306,8 @@ class DemoScriptTests(TestCase):
         # 6. Students and workers cannot see or change each other's requests.
         for who,ticket in [('studentA',req_b),('studentB',req_a),('workerA',req_b),('workerB',req_a)]:
             self.assertEqual(self.view(who,ticket).status_code,403)
-            self.assertNotContains(self.c[who].get('/'),ticket.location)
+            self.assertNotContains(self.c[who].get('/'),ticket.description)
+            self.assertNotIn(ticket.pk, [t.pk for t in self.c[who].get('/').context['page']])
         self.assertEqual(self.act('workerA',req_b,'start').status_code,403)
         self.assertEqual(self.act('workerB',req_a,'resolve',resolution_note='Trying to close a job that is not mine.').status_code,403)
         self.assertEqual(self.act('studentA',req_b,'cancel').status_code,403)

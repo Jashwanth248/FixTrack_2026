@@ -46,7 +46,7 @@ def create_ticket(user, data):
     if user.role != User.Role.REQUESTER:
         raise PermissionDenied
     ticket = Ticket.objects.create(owner=user, **data)
-    History.objects.create(ticket=ticket, actor=user, action='Submitted', changes={
+    History.objects.create(ticket=ticket, actor=user, actor_role=user.role, action='Submitted', changes={
         'status': {'old': None, 'new': ticket.status}, 'priority': {'old': None, 'new': ticket.priority}})
     return ticket
 
@@ -88,10 +88,13 @@ def update_ticket(user, ticket_id, action, data):
                if k in ('status', 'priority', 'worker_id') and getattr(ticket, k) != v}
     if not changes:
         return ticket
+    if 'worker_id' in changes:
+        changes['worker_id']['old_name'] = display_name(ticket.worker) if ticket.worker else 'Unassigned'
+        changes['worker_id']['new_name'] = display_name(data['worker'])
     updates.update(version=ticket.version + 1, updated_at=timezone.now())
     if Ticket.objects.filter(pk=ticket.pk, version=data['version']).update(**updates) != 1:
         raise Conflict('This request changed. Reload the page before trying again.')
-    History.objects.create(ticket=ticket, actor=user, action={'assign':'Worker assigned','priority':'Priority changed',
+    History.objects.create(ticket=ticket, actor=user, actor_role=user.role, action={'assign':'Worker assigned','priority':'Priority changed',
                            'start':'Work started','resolve':'Resolved','cancel':'Cancelled by requester'}[action],
                            changes=changes)
     ticket.refresh_from_db()
