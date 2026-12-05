@@ -115,8 +115,9 @@ class WorkflowTests(TestCase):
         for location,description in [('Library Room 204','d'*10),('Science Hall Room 110','d'*1000)]:
             self.assertEqual(self.client.post('/requests/new/',dict(self.data,location=location,description=description)).status_code,302)
         before = Ticket.objects.count()
-        self.assertEqual(self.client.post('/requests/new/',dict(self.data,location='  Library Room 204  ')).status_code,400)
-        self.assertEqual(Ticket.objects.count(), before)
+        self.assertEqual(self.client.post('/requests/new/',dict(self.data,location='  Library Room 204  ')).status_code,302)
+        self.assertEqual(Ticket.objects.count(), before + 1)
+        self.assertEqual(Ticket.objects.latest('pk').location, 'Library Room 204')
     def test_server_fields_rejected(self):
         self.signin(self.student)
         self.assertEqual(self.client.post('/requests/new/',dict(self.data,owner=self.other.pk)).status_code,400)

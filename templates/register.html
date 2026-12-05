@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Create a student account · FixTrack{% endblock %}
+{% block content %}
+<section class="card form-card form-single">
+  <span class="eyebrow">STUDENT ACCESS</span>
+  <h1>Create your account</h1>
+  <p class="muted">Register with your school email ending in .edu. New accounts are created as student requesters.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+      <p>
+        {{ field.label_tag }}
+        {{ field }}
+        {% if field.help_text %}<span class="helptext">{{ field.help_text|safe }}</span>{% endif %}
+        {% for error in field.errors %}<span class="notice error" role="alert">{{ error }}</span>{% endfor %}
+      </p>
+    {% endfor %}
+    {% for error in form.non_field_errors %}<div class="notice error" role="alert">{{ error }}</div>{% endfor %}
+    <button class="button" type="submit">Create student account</button>
+    <a href="{% url 'login' %}">Back to sign in</a>
+  </form>
+</section>
+{% endblock %}

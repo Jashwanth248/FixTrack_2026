@@ -1,11 +1,38 @@
 from django import forms
+from django.contrib.auth.forms import UserCreationForm
+from django.core.exceptions import ValidationError
 from .models import Ticket, User
 from .services import busy_workers
-from .locations import LOCATION_CHOICES
+
+
+class StudentRegistrationForm(UserCreationForm):
+    email = forms.EmailField(required=True, label='School email')
+
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ('username', 'first_name', 'email')
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        domain = email.rsplit('@', 1)[-1]
+        if not domain.endswith('.edu'):
+            raise ValidationError('Use a school email address ending in .edu.')
+        return email
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data['email']
+        # Public registration can only create student/requester accounts.
+        user.role = User.Role.REQUESTER
+        user.is_staff = False
+        user.is_superuser = False
+        if commit:
+            user.save()
+        return user
 
 class ReportForm(forms.Form):
-    location = forms.ChoiceField(choices=(('', 'Choose a building and room'),) + LOCATION_CHOICES,
-                                 label='Building and room')
+    location = forms.CharField(min_length=3, max_length=100, strip=True, label='Building and room',
+                                widget=forms.TextInput(attrs={'placeholder': 'e.g. Library, Room 204'}))
     category = forms.ChoiceField(choices=Ticket.Category.choices)
     description = forms.CharField(min_length=10, max_length=1000, widget=forms.Textarea(attrs={'rows': 5}),
                                   help_text='Describe the problem and where to find it. Use fictional data for this demo.')
