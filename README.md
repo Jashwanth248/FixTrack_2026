@@ -21,32 +21,26 @@ cd FixTrack_2026
 python3 -m venv ftenv
 source ftenv/bin/activate
 python -m pip install -r requirements.txt
-echo 'FIXTRACK_DEMO_PASSWORD=<team demo password>' > .env
 python manage.py migrate
-python manage.py seed_demo
+python manage.py prepare_demo
 python manage.py runserver 127.0.0.1:8000
 ```
 
-Open **http://127.0.0.1:8000**. All five demo accounts use the password in your git-ignored `.env` file. Replace `<team demo password>` with the password the team shared privately; it is never committed (SRS NFR-06). Never use a real university password.
+Open http://127.0.0.1:8000/. For this localhost presentation the five fixed usernames are
+`studentA`, `studentB`, `admin`, `workerA` and `workerB`. Each uses `abc123`.
+Sign in as `admin` to see the whole board. Students see their own reports and workers see assigned work.
 
-Windows: use `py -3.12 -m venv ftenv`, then `ftenv\Scripts\activate`, followed by the same `python` commands. Create the `.env` file with `Set-Content .env 'FIXTRACK_DEMO_PASSWORD=<team demo password>'`.
-
-| Username | Role | Demo purpose |
-|---|---|---|
-| studentA | Requester | Submit, track and cancel own reports |
-| studentB | Requester | Demonstrate another student's access restrictions |
-| admin | Administrator | See all requests, assign workers, set priority |
-| workerA | Worker | Start and resolve assigned work |
-| workerB | Worker | Demonstrate unassigned-worker restrictions |
-
-`admin` is an application role, not a Django superuser. The seed creates no requests, so the demo starts from an empty board. The seed command refuses to overwrite existing accounts. For a fresh disposable demo, stop the server, rename `db.sqlite3` to a backup outside this repository, then run migrate and seed again. Do not reset during a presentation or while another person is using the app.
+On an existing checkout, activate the virtual environment and run the same migrate and prepare_demo commands.
+The command sets the five demo passwords and adds missing examples. Rerunning preserves previous reports
+and workflow history. If your workers already have open jobs, new examples can stay submitted.
+The separate `seed_demo` command and its private .env password are for the empty-board script in docs/DEMO.md.
 
 After initial installation, the app runs offline: styles and diagrams are bundled locally. Start the server again with the virtual environment active on presentation day. Django's development server is for localhost only; do not expose this demo to the internet.
 
 ## What works
 
 - Requester, administrator, and worker access.
-- Reports with a controlled fictional location list, category, and description.
+- Reports with a typed building and room, category, and description.
 - Dashboards with latest activity and actor role, four combined filters, and 20-row pagination.
 - Assignment/reassignment, priority, start work, and resolution notes.
 - One open job per worker: a worker with an Assigned or In Progress request cannot be given another.
@@ -76,7 +70,7 @@ See [verification evidence](docs/VERIFICATION.md) for executed checks and remain
 
 ## Scope and AI disclosure
 
-Photos, email, SSO, reopening, public account registration, and production deployment are outside this phase. Team review of generated work is pending. [AI provenance](docs/AI_PROVENANCE.md) records assistance and review limitations. The project is a course demonstration and has no university endorsement or integration.
+Photos, email, SSO, reopening, and production deployment are outside this phase. Team review of generated work is pending. [AI provenance](docs/AI_PROVENANCE.md) records assistance and review limitations. The project is a course demonstration and has no university endorsement or integration.
 
 ## Updating an existing checkout for the final
 

@@ -8,17 +8,17 @@ from .services import update_ticket
 
 
 class FinalReviewTests(SrsTestCase):
-    def test_location_allowlist_rejects_unknown_and_whitespace_without_writes(self):
+    def test_location_length_bounds_and_custom_rooms(self):
         existing = self.new_ticket()
         before = self.snapshot(existing)
         client = self.as_user(self.req_a)
-        for location in ('Unknown room', ' Library Room 204 ', '', '<script>alert(1)</script>'):
+        for location in ('  ', 'ab', '', 'z' * 101):
             response = client.post('/requests/new/', {**self.report, 'location': location})
             self.assertEqual(response.status_code, 400)
             self.assertIn('location', response.context['form'].errors)
             self.assertEqual((Ticket.objects.count(), History.objects.count()), (1, 1))
             self.assertEqual(self.snapshot(existing), before)
-        for location, _ in LOCATION_CHOICES:
+        for location in ('New Hall 123', ' Library Room 204 '):
             self.assertEqual(client.post('/requests/new/', {**self.report, 'location': location}).status_code, 302)
 
     def test_location_filters_combine_preserve_paging_and_authorization(self):
@@ -38,7 +38,7 @@ class FinalReviewTests(SrsTestCase):
         self.assertEqual(self.as_user(self.req_b).get('/', query).context['page'].paginator.count, 1)
         self.assertEqual(self.as_user(self.worker_b).get('/', query).context['page'].paginator.count, 0)
         self.assertContains(client.get('/', {**query, 'category': 'HVAC'}), 'No matching requests')
-        for key in query:
+        for key in ('category', 'status', 'priority'):
             self.assertEqual(client.get('/', {**query, key: 'invalid'}).status_code, 400)
 
     def test_role_snapshots_survive_role_change_and_names_survive_rename(self):

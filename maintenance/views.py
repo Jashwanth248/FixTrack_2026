@@ -13,8 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_http_methods
 from .models import Ticket, User, LoginAttempt, History
-from .locations import LOCATION_CHOICES
-from .forms import ReportForm, ActionForm, AssignForm, PriorityForm, ResolveForm
+from .forms import ReportForm, ActionForm, AssignForm, PriorityForm, ResolveForm, StudentRegistrationForm
 from .services import visible_tickets, can_read, can_act, create_ticket, update_ticket, Conflict
 
 @require_http_methods(['GET', 'POST'])
@@ -43,6 +42,17 @@ def sign_in(request):
             error = 'Invalid username or password'
     return render(request, 'login.html', {'error':error}, status=status)
 
+@require_http_methods(['GET', 'POST'])
+def register(request):
+    if request.user.is_authenticated:
+        return redirect('dashboard')
+    form = StudentRegistrationForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Your student account is ready. Please sign in.')
+        return redirect('login')
+    return render(request, 'register.html', {'form': form}, status=400 if request.method == 'POST' else 200)
+
 @require_POST
 @login_required
 def sign_out(request):
@@ -54,13 +64,16 @@ def dashboard(request):
     qs = visible_tickets(request.user)
     counts = [(label, qs.filter(status=value).count()) for value,label in Ticket.Status.choices]
     choices = {'status': Ticket.Status.choices, 'category': Ticket.Category.choices,
-               'priority': Ticket.Priority.choices, 'location': LOCATION_CHOICES}
+               'priority': Ticket.Priority.choices}
     selected = {k: request.GET.get(k, '') for k in choices}
     if any(value and value not in dict(choices[field]) for field, value in selected.items()):
         return HttpResponseBadRequest('Invalid filter. Clear filters and try again.')
     for field, value in selected.items():
         if value:
             qs = qs.filter(**{field:value})
+    selected['location'] = request.GET.get('location', '').strip()
+    if selected['location']:
+        qs = qs.filter(location__icontains=selected['location'])
     latest = History.objects.filter(ticket_id=OuterRef('pk')).order_by('-created_at', '-id')
     qs = qs.annotate(last_action=Subquery(latest.values('action')[:1]),
                      last_actor_role=Subquery(latest.values('actor_role')[:1]))
@@ -69,7 +82,7 @@ def dashboard(request):
         ticket.last_role_label = dict(User.Role.choices).get(ticket.last_actor_role, 'Role not recorded')
     return render(request, 'dashboard.html', {'page':page,'counts':counts,'selected':selected,
         'statuses':Ticket.Status.choices,'categories':Ticket.Category.choices,'priorities':Ticket.Priority.choices,
-        'locations': LOCATION_CHOICES, 'query':urlencode({k: v for k, v in selected.items() if v})})
+        'query':urlencode({k: v for k, v in selected.items() if v})})
 
 @login_required
 @require_http_methods(['GET', 'POST'])

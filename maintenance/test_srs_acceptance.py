@@ -143,8 +143,8 @@ class SubmitAndViewTests(SrsTestCase):
         self.assertEqual(ticket.history.count(), 1)
         self.assertContains(client.get(response.url), f'FT-{ticket.pk:04d}')
 
-    def test_tc05_location_is_picked_from_seeded_building_and_room_list(self):
-        self.assertContains(self.as_user(self.req_a).get('/requests/new/'), '<select name="location"')
+    def test_tc05_location_is_typed(self):
+        self.assertContains(self.as_user(self.req_a).get('/requests/new/'), '<input type="text" name="location"')
 
     def test_tc06_field_boundaries_after_trim(self):
         client = self.as_user(self.req_a)
@@ -174,9 +174,9 @@ class SubmitAndViewTests(SrsTestCase):
         other.refresh_from_db()
         self.assertEqual(other.resolution_note, 'n' * 10)
 
-    def test_tc06_location_not_in_list_is_rejected(self):
+    def test_tc06_new_location_is_accepted(self):
         response = self.as_user(self.req_a).post('/requests/new/', {**self.report, 'location': 'Not A Real Room 999'})
-        self.assertContains(response, 'Please correct the highlighted fields', status_code=400)
+        self.assertEqual(response.status_code, 302)
 
     def test_tc07_dashboard_scope_and_order(self):
         own_old = self.new_ticket(location='Own older room')
