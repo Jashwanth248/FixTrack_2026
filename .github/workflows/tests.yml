@@ -23,4 +23,4 @@ jobs:
       # Lint gate is scoped to tools/ for now; the older app code has known style debt (see docs/MODULE6_CODE_REVIEW.md).
       - run: python -m flake8 --max-line-length 120 tools/
       # Security scan (SPMP 6.3). Fails the build on any finding.
-      - run: python -m bandit -q -r tools maintenance config -x maintenance/tests.py,maintenance/test_srs_acceptance.py,tools/test_check_backup.py
+      - run: python -m bandit -q -r tools maintenance config -x maintenance/tests.py,maintenance/test_srs_acceptance.py,maintenance/test_final_review.py,maintenance/test_migrations.py,tools/test_check_backup.py

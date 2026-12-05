@@ -1,3 +1,38 @@
+# Final candidate verification
+
+Executed December 4, 2026 Pacific (December 5 UTC), Python 3.12 / Django 5.2.18 / SQLite.
+Source: final-review changes based on main `8ee5b3b6eb56779f3bfc3f74efad383d40bac420`.
+The GitHub PR checks identify the exact candidate commit and remote CI result; these are
+local results, not a claim of a merged-main run or human acceptance.
+
+| Check | Measured result |
+|---|---|
+| Django full suite under branch coverage | 77 tests passed in 18.951s; 0 failures/errors/expected failures |
+| Core branch coverage | forms 96%, services 91%, views 98%; combined 95% (80% gate) |
+| Django system check | No issues |
+| Migration drift check | No changes detected |
+| Existing-database upgrade | AuditMigrationTests passed; legacy ticket/history preserved |
+| Backup tooling | 11 unittest tests passed |
+| flake8 | tools/ passed; application-wide lint is not claimed |
+| Bandit | Passed; test fixtures excluded as in CI; no security findings |
+| Diff whitespace check | Passed |
+
+New regression tests cover allowed/invalid locations without writes, combined filters and
+pagination within role boundaries, query counts across 1 and 20 dashboard rows, role/name
+snapshots, legacy history, reassignment and a populated-schema upgrade. Existing workflow,
+cancellation, CSRF, escaping, stale-form and atomic rollback tests continue to pass.
+All six previous expected failures are now ordinary passing acceptance tests. The configured
+AcceptanceRunner makes any future expected failure produce a failing test exit status.
+
+Run the commands in `.github/workflows/` for reproducible checks. The demo script is covered
+by DemoScriptTests; an interactive browser rehearsal of this revision is still needed.
+Pending human/NFR checks are listed in TRACEABILITY.md. No new browser, load, multi-process
+stress, timed usability, second-machine restore, production-readiness or team-approval claim
+is made. Historical October evidence below does not establish those checks for this revision.
+
+---
+## Historical evidence (October 2026)
+
 # Initial prototype verification
 
 Executed October 23, 2026. This records development checks, not team acceptance or production certification.

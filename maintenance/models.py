@@ -49,6 +49,7 @@ class Ticket(models.Model):
 class History(models.Model):
     ticket = models.ForeignKey(Ticket, on_delete=models.PROTECT, related_name='history')
     actor = models.ForeignKey(User, on_delete=models.PROTECT)
+    actor_role = models.CharField(max_length=20, choices=User.Role.choices, blank=True, default='')
     action = models.CharField(max_length=40)
     changes = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -1,3 +1,34 @@
+# Final review traceability
+
+Use FINAL_REQUIREMENTS.md as the implementation baseline. Automated evidence is recorded
+in VERIFICATION.md; team/instructor approval is still pending. The original mapping below
+is historical and its pending automation statements are superseded by this table.
+
+| Requirement | Implementation | Current automated evidence |
+|---|---|---|
+| FR-01–04 | views, middleware, Django auth | AuthenticationTests (TC-01–04) |
+| FR-05/06 | forms.py, locations.py, report view | TC-05/06; FinalReviewTests location allowlist/no-write tests |
+| FR-07/09/21 | dashboard, visible_tickets, dashboard.html | TC-07/09/21; combined location/pagination/scope and query-count tests |
+| FR-08/16/25 | services, History, detail_context, detail.html | TC-08/16/25; role/worker-name snapshot, legacy and reassignment tests |
+| FR-10–13/19/22 | services update_ticket | WorkflowTests TC-10–13/19/22 |
+| FR-14/15/17/18 | permission, version and atomic transaction checks | AccessAndIntegrityTests TC-14–18; existing rollback/security tests |
+| FR-20/23/24 | cancellation and cross-role views | CrossRoleTests; DemoScriptTests; BusyWorkerAndCancelTests in tests.py |
+| Data upgrade | migration 0003 | AuditMigrationTests: populated old schema → new schema preserves records |
+| NFR-13 cache | NoStoreMiddleware | CacheTests |
+| Core coverage | CI + coverage | Measured core coverage >=80% gate |
+| Backup tool | tools/check_backup.py | 11 tool unit tests; historical recovery evidence |
+
+## Remaining acceptance work
+
+These are **Pending**, not passed or approved deferrals: 1,000-ticket/10-client p95 load
+measurement, simultaneous-writer stress test, five-person timed usability, Firefox and full
+keyboard/accessibility review, second-laptop clean-install restore, and named human review
+of generated code and requirements. Local functional automation cannot prove these claims.
+Production HTTPS, public hosting, scaling and university integration are out of demo scope.
+
+---
+## Historical initial-review record
+
 # SRS implementation status at the initial review
 
 The October 17 SRS remains a **proposed** baseline. “Implemented” below means code exists and named automated checks support it; it does not imply team sign-off or full acceptance. Test methods are in `maintenance/tests.py`.

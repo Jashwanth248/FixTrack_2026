@@ -7,12 +7,13 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import DatabaseError
-from django.db.models import Q
+from django.db.models import Q, OuterRef, Subquery
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_http_methods
-from .models import Ticket, User, LoginAttempt
+from .models import Ticket, User, LoginAttempt, History
+from .locations import LOCATION_CHOICES
 from .forms import ReportForm, ActionForm, AssignForm, PriorityForm, ResolveForm
 from .services import visible_tickets, can_read, can_act, create_ticket, update_ticket, Conflict
 
@@ -52,14 +53,23 @@ def sign_out(request):
 def dashboard(request):
     qs = visible_tickets(request.user)
     counts = [(label, qs.filter(status=value).count()) for value,label in Ticket.Status.choices]
-    selected = {k:request.GET.get(k, '') for k in ('status','category','priority')}
+    choices = {'status': Ticket.Status.choices, 'category': Ticket.Category.choices,
+               'priority': Ticket.Priority.choices, 'location': LOCATION_CHOICES}
+    selected = {k: request.GET.get(k, '') for k in choices}
+    if any(value and value not in dict(choices[field]) for field, value in selected.items()):
+        return HttpResponseBadRequest('Invalid filter. Clear filters and try again.')
     for field, value in selected.items():
         if value:
             qs = qs.filter(**{field:value})
+    latest = History.objects.filter(ticket_id=OuterRef('pk')).order_by('-created_at', '-id')
+    qs = qs.annotate(last_action=Subquery(latest.values('action')[:1]),
+                     last_actor_role=Subquery(latest.values('actor_role')[:1]))
     page = Paginator(qs,20).get_page(request.GET.get('page'))
+    for ticket in page:
+        ticket.last_role_label = dict(User.Role.choices).get(ticket.last_actor_role, 'Role not recorded')
     return render(request, 'dashboard.html', {'page':page,'counts':counts,'selected':selected,
         'statuses':Ticket.Status.choices,'categories':Ticket.Category.choices,'priorities':Ticket.Priority.choices,
-        'query':urlencode(selected)})
+        'locations': LOCATION_CHOICES, 'query':urlencode({k: v for k, v in selected.items() if v})})
 
 @login_required
 @require_http_methods(['GET', 'POST'])
@@ -79,7 +89,7 @@ def report(request):
             else:
                 messages.success(request, 'Your request has been submitted.')
                 return redirect('detail', pk=ticket.pk)
-    return render(request, 'report.html', {'form':form, 'error':error}, status=503 if error else 200)
+    return render(request, 'report.html', {'form':form, 'error':error}, status=503 if error else (400 if request.method == 'POST' else 200))
 
 def detail_context(user, ticket, action=None, bound=None):
     data={'version':ticket.version}
@@ -90,7 +100,25 @@ def detail_context(user, ticket, action=None, bound=None):
     if bound is not None:
         forms[action+'_form']=bound
     can_cancel = can_act(user, ticket, 'cancel') and ticket.status in Ticket.CANCELLABLE
-    return {'ticket':ticket, 'events':ticket.history.select_related('actor'), 'can_cancel':can_cancel, **forms}
+    events = list(ticket.history.select_related('actor'))
+    worker_ids = {values.get(side) for event in events
+                  for field, values in event.changes.items() if field == 'worker_id'
+                  for side in ('old', 'new') if values.get(side) is not None}
+    workers = User.objects.in_bulk(worker_ids)
+    for event in events:
+        event.role_label = event.get_actor_role_display() or 'Role not recorded'
+        event.display_changes = {}
+        for field, values in event.changes.items():
+            if field == 'worker_id':
+                def name(side):
+                    if values.get(side + '_name'):
+                        return values[side + '_name']
+                    worker = workers.get(values.get(side))
+                    return (worker.first_name or worker.username) if worker else 'Unassigned'
+                event.display_changes['Worker'] = {'old': name('old'), 'new': name('new')}
+            else:
+                event.display_changes[field] = values
+    return {'ticket':ticket, 'events':events, 'can_cancel':can_cancel, **forms}
 
 @login_required
 def detail(request, pk):

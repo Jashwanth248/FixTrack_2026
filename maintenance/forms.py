@@ -1,10 +1,11 @@
 from django import forms
 from .models import Ticket, User
 from .services import busy_workers
+from .locations import LOCATION_CHOICES
 
 class ReportForm(forms.Form):
-    location = forms.CharField(min_length=3, max_length=100, label='Building and room',
-                               widget=forms.TextInput(attrs={'placeholder': 'e.g. Library Room 204'}))
+    location = forms.ChoiceField(choices=(('', 'Choose a building and room'),) + LOCATION_CHOICES,
+                                 label='Building and room')
     category = forms.ChoiceField(choices=Ticket.Category.choices)
     description = forms.CharField(min_length=10, max_length=1000, widget=forms.Textarea(attrs={'rows': 5}),
                                   help_text='Describe the problem and where to find it. Use fictional data for this demo.')
