@@ -35,8 +35,8 @@ class Command(BaseCommand):
         users = {}
         for name, role, display in DEMO_ACCOUNTS:
             user, created = User.objects.get_or_create(username=name, defaults={'role': role, 'first_name': display})
-            if (user.role != role or user.first_name != display or user.email or user.is_staff
-                    or user.is_superuser or not user.is_active or user.groups.exists() or user.user_permissions.exists()):
+            if (user.role != role or user.is_staff or user.is_superuser or not user.is_active
+                    or user.groups.exists() or user.user_permissions.exists()):
                 raise CommandError(f'{name} conflicts with the expected classroom account. Setup cancelled.')
             if created or not user.check_password(DEMO_PASSWORD):
                 user.set_password(DEMO_PASSWORD)
